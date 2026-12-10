@@ -21,7 +21,7 @@ description: pi-backlog（bl-cli を Pi の tool にする Extension）の実動
 - 利用者の共通設定（`$XDG_CONFIG_HOME/backlog/config.json`、未設定なら `~/.config/backlog/config.json`）に `default` profile がある。
 - `default` profile の `apiKeyEnv` が指す環境変数が、Pi を起動したシェルにある。名前は決め打ちせず設定から読み、値は出さずに確かめる: `K=$(jq -r .profiles.default.apiKeyEnv "${XDG_CONFIG_HOME:-$HOME/.config}/backlog/config.json") && [ -n "$(printenv "$K")" ] && echo set`。なければ BLOCKED で止まる（代わりの key を探さない）。
 - 実 Backlog は `default` profile の開発用スペースだけを使う。他の profile のスペースに接続しない。読み取りだけの節では書き込まない。大量の要求や意図的な障害を起こさない。
-- 書込みの節: 1回の run で作る課題は最大2件、件名の先頭は `[bl-verify]`。更新はその run で作った課題だけに行う。Backlog の課題は削除できないので残る。
+- 書込みの節: 1回の run で作る課題は最大2件（`bl-cli issue create` と `backlog_issue_create` の合計）、件名の先頭は `[bl-verify]`。更新とコメントの追加はその run で作った課題だけに行う。Backlog の課題は削除できないので残る。
 
 ## 機密と公開
 
@@ -64,7 +64,7 @@ P=$(cd "$W" && bl-cli project list --json | jq -r '.items[0].projectKey')
 KEY=$(cd "$W" && bl-cli issue list --json --project="$P" --status=all --limit=1 | jq -r '.items[0].issueKey')
 ```
 
-書込みの節では、代わりに `bl-cli issue create` を直接呼んで課題を1件作り、それだけを更新する。種別と優先度の名前は `bl-cli issue-type list --json --project="$P"` と `bl-cli priority list --json` で確かめて選ぶ:
+書込みの節では、代わりにその run で課題を1件作り、それだけを更新・コメントする。Map の「tool での課題の作成」の節を実行するなら、その節で `backlog_issue_create` が作った課題を `$KEY` にする（`bl-cli` での作成は要らない）。それ以外は `bl-cli issue create` を直接呼んで作る。種別と優先度の名前は `bl-cli issue-type list --json --project="$P"` と `bl-cli priority list --json` で確かめて選ぶ:
 
 ```sh
 KEY=$(cd "$W" && bl-cli issue create --json --project="$P" --title="[bl-verify] pi-backlog $RUN" --issue-type=<種別名> --priority=<優先度名> | jq -r .issueKey)

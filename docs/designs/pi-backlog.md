@@ -112,11 +112,11 @@ profile は `bl-cli` の「どのスペースに、どの API key でつなぐ�
 - 作成は `project` を明示する（worktree などでは `.backlog/settings.json` の既定が効かない）。
 - GitHub との差分: Backlog には label がなく `ready-for-agent` を付けられない。親課題の指定が `bl-cli` にない。`taskflow_evaluation_link` は Backlog の参照を受け付けない。
 
-## 未検証（実装で確かめる）
+## 検証済み（実装で確かめた）
 
-- 設定のない cwd で、キー指定の取得と更新が通ること（`--help` と README では project 不要）。
-- `-` で始まる本文や複数行の本文が、引数配列でそのまま渡ること。
-- 大きな一覧の出力を切り詰める必要があるか（`issue list` は既定20件、最大100件）。
+- **`-` で始まる本文と複数行の本文は、そのまま渡る。** `--body "-x"` は `bl-cli`（clap）の文法エラーになるが、`--body=-x` は通る。そこで値つきのフラグは必ず `--flag=value` の1要素で渡し、位置引数（課題キー、キーワード）は `--` の後に置く。改行と `--` を含む本文も引数配列で文法エラーにならない（Planning の Probe）。実 Backlog でも、`backlog_comment_add` で `-x`、`--y`、行頭に空白のある行の3行の本文を送り、`bl-cli issue comment list` の本文と改行・空白を含めて完全一致した（直接確認 #7）。
+- **出力は切り詰める。** Pi の文書（`docs/extensions.md`「Output Truncation」）が tool に切り詰め（50KB / 2000行）を求めるので、`truncateHead` を既定値で使い、切れたときは `limit` を下げるか `offset` で分けるよう結果に書く。
+- **設定のない cwd で、キー指定の取得と更新が通る。** `.backlog/settings.json` のない作業ディレクトリで、`backlog_issue_view` と `backlog_issue_update` が課題キーだけで成功した（直接確認 #2）。
 
 ## 期待する結果を確かめる観点
 
