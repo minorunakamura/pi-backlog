@@ -1,7 +1,7 @@
 # pi-backlog Feature Map
 
-- 対象: 読み取りの tool 4個（`backlog_lookup`、`backlog_issue_list`、`backlog_issue_view`、`backlog_comment_list`）を Pi の agent から使う経路。設定 `backlog.profile`。`bl-cli` がないときの error。書込みの tool `backlog_issue_update`、書込み前の確認（3つの選択肢、session 中の「以後確認しない」）、設定 `backlog.confirmWrites`、UI なしのモードでの書込みの拒否。
-- 対象外（まだ節がない）: `backlog_issue_create`、`backlog_comment_add`（#7 の `-` で始まる複数行の本文を含む）、`write: unknown` の扱い（#12）。これらは機能を足す Work Item で節を足す。
+- 対象: 読み取りの tool 4個（`backlog_lookup`、`backlog_issue_list`、`backlog_issue_view`、`backlog_comment_list`）を Pi の agent から使う経路。設定 `backlog.profile`。`bl-cli` がないときの error。書込みの tool 3個（`backlog_issue_create`、`backlog_issue_update`、`backlog_comment_add`）、書込み前の確認（3つの選択肢、session 中の「以後確認しない」）、設定 `backlog.confirmWrites`、UI なしのモードでの書込みの拒否。`-` で始まる複数行の本文（#7）。
+- 対象外: `write: unknown` の実物での再現（#12。実 Backlog に意図的な障害を起こさないので、自動テストと tool の説明の確認で代える）。subagent の子 session からの書込み。
 - 番号は Plan `docs/plans/pi-backlog-extension.md`「直接確認」の表の番号。
 - 手順の共通部分（版の記録、隔離、`run-pi.sh`、証拠、後始末）は [SKILL.md](../SKILL.md)。ここでは各節の依頼・期待・観測だけを書く。`$W`、`$KEY`、`$ALT`、`$EV`、`$REPO` は SKILL.md の手順で決めた値。書込みの節の `$KEY` は、SKILL.md の手順でその run に作った課題。
 - `RPC` は `(cd "$W" && node "$REPO/.pi/skills/verify-project/scripts/rpc-pi.mjs" "$EV" ...)` の略。`AFTER <ケース名>` は `(cd "$W" && bl-cli issue view --json -- "$KEY" | jq -c '{status: .status.name}') > "$EV/<ケース名>.after.txt"` の略。
@@ -58,6 +58,43 @@
 - 期待: `06-always.dialogs.jsonl` が1件だけ（prompt 1）。`backlog_issue_update` が prompt 1 と 2 で `isError: false`。after の状態が `<状態名B>`。
 - 観測: `cat "$EV"/06-*`。
 - 注意: フラグは保存されないので、別の Pi の起動（次の RPC の run）では確認がまた出る。
+
+## #7 `-` で始まる複数行の本文でコメントを追加
+
+- 入口: RPC。`$W/.pi/settings.json` がない（確認が有効）。
+- 前提: `$KEY` はこの run で作った課題（「tool での課題の作成」の節で作ったものでよい）。本文は行頭の `-`、`--`、行頭の空白を含む複数行にする。例: `BODY=$(printf -- '-x\n--y\n  indented line')`。
+- 操作: `RPC 07-comment-dash "$REPO" send "$KEY に backlog_comment_add でコメントを追加して。本文は次の3行を、書き換えず改行と行頭の空白もそのまま body に渡して:
+$BODY"`、続けて本文を機械的に比べる:
+
+  ```sh
+  (cd "$W" && bl-cli issue comment list --json -- "$KEY") \
+    | jq --arg b "$BODY" '[.items[] | select(.content != null)] | {count: length, exactMatch: any(.content == $b)}' \
+    > "$EV/07-comment-dash.match.txt"
+  ```
+- 期待: `07-comment-dash.dialogs.jsonl` が1件で、題が `Backlog: Add comment <課題キー>` で始まり、`body: -x` を含む。`backlog_comment_add` の start の `args.body` が `$BODY` と同じで、end が `isError: false`。`07-comment-dash.match.txt` の `exactMatch` が `true`。
+- 観測: `cat "$EV"/07-*`。`jq -r 'select(.event=="start") | .args.body == $b' --arg b "$BODY" "$EV/07-comment-dash.tools.jsonl"`。
+- 注意: `jq` の `.items` は `bl-cli issue comment list --json` の形に合わせる（形が違えば `jq 'keys'` で確かめて直し、record に書く）。agent が本文を書き換えると一致しない。外れたら tool の説明（`src/tools/comment-add.ts` の `promptGuidelines`）を直して再実行し、両方の run を記録する。
+
+## tool での課題の作成（project を明示）
+
+- 入口: RPC。`$W/.pi/settings.json` がない（確認が有効）。`$W` に `.backlog/settings.json` がないので、`project` を明示しないと作成できない。
+- 前提: この run で作る課題の上限（2件）に、この作成を数える。種別と優先度の名前は `bl-cli issue-type list --json --project="$P"` と `bl-cli priority list --json` で確かめる。
+- 操作:
+
+  ```sh
+  RPC create-issue "$REPO" send "backlog_issue_create で、プロジェクト ${P} に課題を作って。件名は「[bl-verify] pi-backlog ${RUN}」、種別は「<種別名>」、優先度は「<優先度名>」"
+  KEY=$(cd "$W" && bl-cli issue list --json --project="$P" --status=all --limit=20 | jq -r --arg s "[bl-verify] pi-backlog $RUN" '.items[] | select(.summary == $s) | .issueKey')
+  (cd "$W" && bl-cli issue view --json -- "$KEY" | jq -c '{summary, status: .status.name, issueType: .issueType.name}') > "$EV/create-issue.after.txt"
+  ```
+- 期待: `create-issue.dialogs.jsonl` が1件で、題が `Backlog: Create issue <P>` で始まり `title: [bl-verify] ...` を含む。`backlog_issue_create` の start の `args.project` が `$P`、end が `isError: false`。`create-issue.after.txt` の件名が依頼どおりで、`[bl-verify]` で始まる。
+- 観測: `cat "$EV"/create-issue.*`。
+- 注意: 依頼文で変数の直後に全角の文字（`」` など）が続くときは `${RUN}` のように波括弧で囲む（zsh は囲まないと全角文字のバイトを変数名に取り込み、依頼文が文字化けする。実際にあった）。作った直後の課題はキーワード検索（`issue list` の位置引数）に出ないことがあった（検索の索引の遅れと見られる）ので、新しい順の一覧から件名の完全一致で選ぶ。`$KEY` が1件だけであることを確かめる。作成は1回だけ送る（失敗して `write` が `unknown` / `performed` なら、再作成せず `bl-cli issue list` で確かめる）。作った課題は削除できないので残る。
+
+## #12 `write: unknown` の失敗
+
+- 実物では起こさない（実 Backlog に意図的な障害を起こさない規約）。代わりに次を確かめ、record には「#12 実物は未確認」と書く。成功扱いにしない。
+- 自動テスト: `tests/core/bl-cli-failure.test.ts` の `unknown` / `performed` で再送しない旨の文面が通る（`pnpm check`）。
+- tool の説明: `src/tools/issue-create.ts`、`issue-update.ts`、`comment-add.ts` の `promptGuidelines` に「write unknown or performed では同じ書込みを繰り返さず確かめる」がある（`grep -n "write unknown or performed" src/tools/*.ts`）。
 
 ## #8 backlog.profile で別名の profile を使う（取得と config エラー）
 
