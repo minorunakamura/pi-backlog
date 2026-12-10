@@ -1,0 +1,39 @@
+{
+  "name": "pi-backlog",
+  "version": "0.1.0",
+  "description": "Pi extension that exposes the Backlog CLI bl-cli as tools.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "packageManager": "pnpm@11.22.0",
+  "scripts": {
+    "test": "vitest run",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "typecheck": "tsc --noEmit",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@earendil-works/pi-coding-agent": "1.6.0",
+    "@types/node": "^26.6.11",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typebox": "1.3.27",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}

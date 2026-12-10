@@ -47,15 +47,15 @@ tools/  →  runtime/  →  pi.exec("bl-cli", [...args, "--json"], { cwd: ctx.cw
 
 ### tool
 
-| tool | `bl-cli` | 種類 |
-| --- | --- | --- |
-| `backlog_lookup` | 一覧7種（project、priority、resolution、issue-type、status、user、milestone）を `kind` で選ぶ | 読み取り |
-| `backlog_issue_list` | `issue list`。`issue mine` は `assignee: "self"` で表す | 読み取り |
-| `backlog_issue_view` | `issue view` | 読み取り |
-| `backlog_comment_list` | `issue comment list` | 読み取り |
-| `backlog_issue_create` | `issue create` | 書込み |
-| `backlog_issue_update` | `issue update` | 書込み |
-| `backlog_comment_add` | `issue comment add`（状態・担当者・完了理由の変更つきも） | 書込み |
+| tool                   | `bl-cli`                                                                                      | 種類     |
+| ---------------------- | --------------------------------------------------------------------------------------------- | -------- |
+| `backlog_lookup`       | 一覧7種（project、priority、resolution、issue-type、status、user、milestone）を `kind` で選ぶ | 読み取り |
+| `backlog_issue_list`   | `issue list`。`issue mine` は `assignee: "self"` で表す                                       | 読み取り |
+| `backlog_issue_view`   | `issue view`                                                                                  | 読み取り |
+| `backlog_comment_list` | `issue comment list`                                                                          | 読み取り |
+| `backlog_issue_create` | `issue create`                                                                                | 書込み   |
+| `backlog_issue_update` | `issue update`                                                                                | 書込み   |
+| `backlog_comment_add`  | `issue comment add`（状態・担当者・完了理由の変更つきも）                                     | 書込み   |
 
 成功は `bl-cli` の JSON をそのまま返し、agent が読んで要約する。
 
@@ -87,16 +87,16 @@ profile は `bl-cli` の「どのスペースに、どの API key でつなぐ�
 
 ## 決定と理由
 
-| 決定 | 理由 | 受け入れる負担 |
-| --- | --- | --- |
-| Skill だけにせず Extension を作る | 普段の会話での発見性と書込み前の確認は、Skill では得られない | CLI のフラグを tool の schema として二重に持ち、`bl-cli` の変更に追従する。tool 定義の分 context が増える |
-| 16コマンドを7個の tool にまとめる | tool の数を抑える。一覧7種は入力がほぼ同じ | `backlog_lookup` は `kind` ごとに `project` の要否が違う |
-| 書込みは既定で確認し、設定で切れる | agent が自分の判断で書き込む場面では確認が欲しい。コメントは他の人に通知が飛び、取り消せない | 自分で頼んだ操作でも1回確認が出る |
-| 「この session では以後確認しない」を持つ | 確認が欲しい場面と邪魔な場面（taskflow の承認後）が同じ project に混ざり、project 単位の設定では分けられない | session 中のフラグが1つ増える |
-| profile は tool に出さず、設定で決める（未設定なら `default`） | スペースは repository に結びつく。agent に選ばせると、別のスペースの同じキーの課題に書き込むおそれがある | 1つの session で複数のスペースを行き来できない（bash から `bl-cli --profile` は呼べる） |
-| UI がなければ書込みを拒否する | 確認できないまま送るより安全な側に倒す | 非対話で書き込むには設定で確認を切る必要がある |
-| 検証を `bl-cli` に任せる | 規則の出どころを1つにする | エラーは `bl-cli` の文面のままになる |
-| `pi-taskflow` の Backlog 対応を切り離す | tracker の手順は `pi-taskflow` の知識。この Extension は tool だけを提供する | Backlog を tracker にするには別の作業が要る |
+| 決定                                                           | 理由                                                                                                         | 受け入れる負担                                                                                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Skill だけにせず Extension を作る                              | 普段の会話での発見性と書込み前の確認は、Skill では得られない                                                 | CLI のフラグを tool の schema として二重に持ち、`bl-cli` の変更に追従する。tool 定義の分 context が増える |
+| 16コマンドを7個の tool にまとめる                              | tool の数を抑える。一覧7種は入力がほぼ同じ                                                                   | `backlog_lookup` は `kind` ごとに `project` の要否が違う                                                  |
+| 書込みは既定で確認し、設定で切れる                             | agent が自分の判断で書き込む場面では確認が欲しい。コメントは他の人に通知が飛び、取り消せない                 | 自分で頼んだ操作でも1回確認が出る                                                                         |
+| 「この session では以後確認しない」を持つ                      | 確認が欲しい場面と邪魔な場面（taskflow の承認後）が同じ project に混ざり、project 単位の設定では分けられない | session 中のフラグが1つ増える                                                                             |
+| profile は tool に出さず、設定で決める（未設定なら `default`） | スペースは repository に結びつく。agent に選ばせると、別のスペースの同じキーの課題に書き込むおそれがある     | 1つの session で複数のスペースを行き来できない（bash から `bl-cli --profile` は呼べる）                   |
+| UI がなければ書込みを拒否する                                  | 確認できないまま送るより安全な側に倒す                                                                       | 非対話で書き込むには設定で確認を切る必要がある                                                            |
+| 検証を `bl-cli` に任せる                                       | 規則の出どころを1つにする                                                                                    | エラーは `bl-cli` の文面のままになる                                                                      |
+| `pi-taskflow` の Backlog 対応を切り離す                        | tracker の手順は `pi-taskflow` の知識。この Extension は tool だけを提供する                                 | Backlog を tracker にするには別の作業が要る                                                               |
 
 ## 既知の制約とリスク
 
