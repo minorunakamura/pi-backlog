@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { parseBacklogSettings } from "../../src/core/backlog-settings";
 
 describe("parseBacklogSettings", () => {
-  it("has no profile when backlog is not set", () => {
-    expect(parseBacklogSettings({})).toEqual({ ok: true, settings: {} });
+  it("has no profile and confirms writes when backlog is not set", () => {
+    expect(parseBacklogSettings({})).toEqual({
+      ok: true,
+      settings: { confirmWrites: true },
+    });
   });
 });
 
@@ -12,15 +15,23 @@ describe("parseBacklogSettings with backlog.profile", () => {
   it("reads a non-empty string profile", () => {
     expect(parseBacklogSettings({ backlog: { profile: "work" } })).toEqual({
       ok: true,
-      settings: { profile: "work" },
+      settings: { profile: "work", confirmWrites: true },
     });
   });
 
   it("has no profile when backlog is an object without profile", () => {
     expect(parseBacklogSettings({ backlog: {} })).toEqual({
       ok: true,
-      settings: {},
+      settings: { confirmWrites: true },
     });
+  });
+});
+
+describe("parseBacklogSettings with backlog.confirmWrites", () => {
+  it.each([true, false])("reads confirmWrites %s", (confirmWrites) => {
+    expect(
+      parseBacklogSettings({ backlog: { profile: "work", confirmWrites } }),
+    ).toEqual({ ok: true, settings: { profile: "work", confirmWrites } });
   });
 });
 
@@ -54,6 +65,18 @@ describe("parseBacklogSettings errors", () => {
       ok: false,
       message:
         "Invalid Pi setting backlog.profile: expected a non-empty string (a bl-cli profile name). Remove it to use bl-cli's default profile.",
+    });
+  });
+
+  it.each([
+    ["a string", "false"],
+    ["a number", 0],
+    ["null", null],
+  ])("rejects backlog.confirmWrites that is %s", (_label, confirmWrites) => {
+    expect(parseBacklogSettings({ backlog: { confirmWrites } })).toEqual({
+      ok: false,
+      message:
+        "Invalid Pi setting backlog.confirmWrites: expected true or false. Remove it to confirm every write (the default).",
     });
   });
 });

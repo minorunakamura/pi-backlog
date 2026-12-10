@@ -6,6 +6,7 @@ import {
   truncateHead,
 } from "@earendil-works/pi-coding-agent";
 
+import type { BacklogSettings } from "../core/backlog-settings";
 import { type BlCliFlag, buildBlCliArgs } from "../core/bl-cli-args";
 import { describeBlCliFailure } from "../core/bl-cli-failure";
 import { readBacklogSettings } from "./read-backlog-settings";
@@ -32,6 +33,8 @@ export interface BlCliToolResult {
 export interface BlCliRunOptions {
   cwd: string;
   signal?: AbortSignal;
+  /** Settings already read for this tool call; read from Pi when absent. */
+  settings?: BacklogSettings;
 }
 
 // When bl-cli is missing, pi.exec resolves with code 1 and the spawn error as stderr:
@@ -79,7 +82,7 @@ export async function runBlCli(
   request: BlCliRequest,
   options: BlCliRunOptions,
 ): Promise<BlCliToolResult> {
-  const { profile } = readBacklogSettings(pi);
+  const { profile } = options.settings ?? readBacklogSettings(pi);
   const args = buildBlCliArgs({ ...request, profile });
 
   const result = await pi.exec("bl-cli", args, {

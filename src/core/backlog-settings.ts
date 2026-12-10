@@ -1,6 +1,8 @@
 export interface BacklogSettings {
   /** bl-cli profile name; absent means bl-cli's own default profile. */
   profile?: string;
+  /** Whether write tools ask the user before sending (default true). */
+  confirmWrites: boolean;
 }
 
 export type BacklogSettingsResult =
@@ -13,13 +15,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /**
  * Interprets the `backlog` key of Pi's merged settings.
- * Invalid values are errors and never fall back to the default profile.
+ * Invalid values are errors and never fall back to the default profile or the default confirmWrites.
  */
 export function parseBacklogSettings(
   settings: Record<string, unknown>,
 ): BacklogSettingsResult {
   if (!("backlog" in settings) || settings.backlog === undefined) {
-    return { ok: true, settings: {} };
+    return { ok: true, settings: { confirmWrites: true } };
   }
   const backlog = settings.backlog;
   if (!isPlainObject(backlog)) {
@@ -29,16 +31,30 @@ export function parseBacklogSettings(
         'Invalid Pi setting backlog: expected an object such as { "profile": "<name>" }.',
     };
   }
-  if (!("profile" in backlog) || backlog.profile === undefined) {
-    return { ok: true, settings: {} };
-  }
   const profile = backlog.profile;
-  if (typeof profile !== "string" || profile === "") {
+  if (
+    profile !== undefined &&
+    (typeof profile !== "string" || profile === "")
+  ) {
     return {
       ok: false,
       message:
         "Invalid Pi setting backlog.profile: expected a non-empty string (a bl-cli profile name). Remove it to use bl-cli's default profile.",
     };
   }
-  return { ok: true, settings: { profile } };
+  const confirmWrites = backlog.confirmWrites;
+  if (confirmWrites !== undefined && typeof confirmWrites !== "boolean") {
+    return {
+      ok: false,
+      message:
+        "Invalid Pi setting backlog.confirmWrites: expected true or false. Remove it to confirm every write (the default).",
+    };
+  }
+  return {
+    ok: true,
+    settings: {
+      ...(profile === undefined ? {} : { profile }),
+      confirmWrites: confirmWrites ?? true,
+    },
+  };
 }

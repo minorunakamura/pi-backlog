@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { registerTools } from "../../src/tools";
 
-function registeredTools() {
+function registeredTools(settings: Record<string, unknown> = {}) {
   const registerTool = vi.fn();
   const exec = vi.fn().mockResolvedValue({
     stdout: "[]",
@@ -11,12 +11,12 @@ function registeredTools() {
     killed: false,
     truncated: false,
   });
-  registerTools({ registerTool, exec, getSettings: vi.fn(() => ({})) });
+  registerTools({ registerTool, exec, getSettings: vi.fn(() => settings) });
   return { tools: registerTool.mock.calls.map(([tool]) => tool), exec };
 }
 
 describe("registerTools", () => {
-  it("registers the four read tools with a prompt snippet and guidelines naming the tool", () => {
+  it("registers the four read tools and backlog_issue_update with a prompt snippet and guidelines naming the tool", () => {
     const { tools } = registeredTools();
 
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -24,6 +24,7 @@ describe("registerTools", () => {
       "backlog_issue_list",
       "backlog_issue_view",
       "backlog_comment_list",
+      "backlog_issue_update",
     ]);
     for (const tool of tools) {
       expect(tool.promptSnippet).toEqual(expect.any(String));
@@ -106,5 +107,109 @@ describe("backlog_lookup", () => {
       ["priority", "list", "--json", "--"],
       ["status", "list", "--json", "--project=PROJ", "--"],
     ]);
+  });
+});
+
+describe("read tools", () => {
+  it("run without asking for confirmation, even without a UI", async () => {
+    const { tools, exec } = registeredTools();
+    const select = vi.fn();
+    const ctx = { cwd: "/w", hasUI: false, ui: { select } };
+
+    for (const tool of tools.filter((t) => t.name !== "backlog_issue_update")) {
+      await tool.execute(
+        "c",
+        { issue: "PROJ-1", kind: "priority" },
+        undefined,
+        undefined,
+        ctx,
+      );
+    }
+
+    expect(select).not.toHaveBeenCalled();
+    expect(exec).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("backlog_issue_update", () => {
+  it("runs one call at a time and names the recovery steps in its guidelines", () => {
+    const { tools } = registeredTools();
+    const tool = tools.find((t) => t.name === "backlog_issue_update");
+
+    expect(tool.executionMode).toBe("sequential");
+    const guidelines = tool.promptGuidelines.join("\n");
+    expect(guidelines).toContain("backlog_lookup");
+    expect(guidelines).toContain("backlog_issue_view");
+    expect(guidelines).toContain("bash");
+  });
+
+  it("passes schema parameters to bl-cli issue update after the user confirms", async () => {
+    const { tools, exec } = registeredTools();
+    const tool = tools.find((t) => t.name === "backlog_issue_update");
+    const select = vi.fn().mockResolvedValue("送信する");
+
+    await tool.execute(
+      "c1",
+      {
+        issue: "PROJ-1",
+        body: "-x\n--y",
+        status: "処理中",
+        assigneeId: 7,
+        milestone: ["v1", "v2"],
+        resolutionId: 0,
+        clear: ["due-date", "start-date"],
+      },
+      undefined,
+      undefined,
+      { cwd: "/work/project", hasUI: true, ui: { select } },
+    );
+
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(exec).toHaveBeenCalledWith(
+      "bl-cli",
+      [
+        "issue",
+        "update",
+        "--json",
+        "--body=-x\n--y",
+        "--assignee-id=7",
+        "--milestone=v1",
+        "--milestone=v2",
+        "--status=処理中",
+        "--resolution-id=0",
+        "--clear=due-date",
+        "--clear=start-date",
+        "--",
+        "PROJ-1",
+      ],
+      { cwd: "/work/project", signal: undefined },
+    );
+  });
+
+  it("shares the session's send-without-asking choice across calls", async () => {
+    const { tools, exec } = registeredTools();
+    const tool = tools.find((t) => t.name === "backlog_issue_update");
+    const select = vi
+      .fn()
+      .mockResolvedValue("この session では以後確認せず送信する");
+    const ctx = { cwd: "/w", hasUI: true, ui: { select } };
+
+    await tool.execute(
+      "c1",
+      { issue: "PROJ-1", status: "処理中" },
+      undefined,
+      undefined,
+      ctx,
+    );
+    await tool.execute(
+      "c2",
+      { issue: "PROJ-2", status: "処理中" },
+      undefined,
+      undefined,
+      ctx,
+    );
+
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(exec).toHaveBeenCalledTimes(2);
   });
 });
