@@ -26,15 +26,15 @@ Pi の agent が、Backlog の非対話 CLI `bl-cli` を tool として使い、
 
 設計の「未検証」3件のうち2件は Planning の Probe（送信しない。存在しない profile を指定）で確かめた。
 
-| 項目 | 確定したこと | 根拠 |
-| --- | --- | --- |
-| `-` で始まる値 | `--body "-x"` は clap の文法エラーになる。`--body=-x` は通る。値つきのフラグは必ず `--flag=value` の1要素で渡し、位置引数（課題キー、キーワード）は `--` の後に置く | Probe: `bl-cli issue comment add ZZZ-1 --body=-x ...` は `config` エラーまで進む。`bl-cli issue view --json --profile=X -- -X` も同じ |
-| 複数行の本文 | 引数配列でそのまま渡る | Probe: 改行と `--` を含む本文で文法エラーにならない |
-| 出力の切り詰め | Pi の文書が tool に切り詰めを求める（50KB / 2000行）。`@earendil-works/pi-coding-agent` の `truncateHead` を既定値で使い、切れたときは `limit` を下げるか `offset` で分けるよう結果に書く | Pi 1.6.0 `docs/extensions.md`「Output Truncation」 |
-| 「session 中だけ」のフラグ | Extension の closure に持つ。Pi は new / resume / fork で Extension を読み直すので、session をまたがない。`/reload` でも消える（確認が1回増えるだけ） | `docs/extensions.md` の `session_start` の説明 |
-| 確認の UI | `ctx.ui.select(題, [3つの選択肢])`。`undefined`（Esc、中断）は中止として扱う | `docs/extensions.md`「Dialogs」 |
-| 確認の重なり | 書込みの3 tool は `executionMode: "sequential"` にする。1つの応答に複数の書込みがあっても確認が同時に出ず、1件目の「以後確認しない」が残りに効く | `docs/extensions.md`「Execution mode」 |
-| tool の失敗 | `execute` から `Error` を投げる（agent には error として届く） | `docs/extensions.md`「Signaling errors」 |
+| 項目                       | 確定したこと                                                                                                                                                                              | 根拠                                                                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `-` で始まる値             | `--body "-x"` は clap の文法エラーになる。`--body=-x` は通る。値つきのフラグは必ず `--flag=value` の1要素で渡し、位置引数（課題キー、キーワード）は `--` の後に置く                       | Probe: `bl-cli issue comment add ZZZ-1 --body=-x ...` は `config` エラーまで進む。`bl-cli issue view --json --profile=X -- -X` も同じ |
+| 複数行の本文               | 引数配列でそのまま渡る                                                                                                                                                                    | Probe: 改行と `--` を含む本文で文法エラーにならない                                                                                   |
+| 出力の切り詰め             | Pi の文書が tool に切り詰めを求める（50KB / 2000行）。`@earendil-works/pi-coding-agent` の `truncateHead` を既定値で使い、切れたときは `limit` を下げるか `offset` で分けるよう結果に書く | Pi 1.6.0 `docs/extensions.md`「Output Truncation」                                                                                    |
+| 「session 中だけ」のフラグ | Extension の closure に持つ。Pi は new / resume / fork で Extension を読み直すので、session をまたがない。`/reload` でも消える（確認が1回増えるだけ）                                     | `docs/extensions.md` の `session_start` の説明                                                                                        |
+| 確認の UI                  | `ctx.ui.select(題, [3つの選択肢])`。`undefined`（Esc、中断）は中止として扱う                                                                                                              | `docs/extensions.md`「Dialogs」                                                                                                       |
+| 確認の重なり               | 書込みの3 tool は `executionMode: "sequential"` にする。1つの応答に複数の書込みがあっても確認が同時に出ず、1件目の「以後確認しない」が残りに効く                                          | `docs/extensions.md`「Execution mode」                                                                                                |
+| tool の失敗                | `execute` から `Error` を投げる（agent には error として届く）                                                                                                                            | `docs/extensions.md`「Signaling errors」                                                                                              |
 
 設計の「未検証」の残り1件（設定のない cwd でキー指定の取得と更新が通ること）は、実 Backlog が要るので Implementation の直接確認で確かめる。
 
@@ -48,15 +48,15 @@ Pi の agent が、Backlog の非対話 CLI `bl-cli` を tool として使い、
 
 ### 結果の文面
 
-| 場合 | tool の結果 |
-| --- | --- |
-| 成功（終了コード 0） | `bl-cli` の標準出力の JSON をそのまま（切り詰めあり） |
-| `bl-cli` の JSON の失敗 | error。標準エラーの JSON をそのまま含める。`error.write` が `unknown` か `performed` なら「同じ書込みを繰り返さず、状態を確かめる」を足す |
-| 引数の文法エラー（JSON でない標準エラー） | error。標準エラーの文面をそのまま |
-| `bl-cli` がない | error。導入されていない旨。自動で導入しない |
-| 設定の誤り（`backlog` が object でない、`profile` が文字列でないか空、`confirmWrites` が boolean でない） | error。どの設定がどう誤りか。`bl-cli` を呼ばない。`default` や既定値へ切り替えない |
-| 確認で中止 | error。ユーザーが中止した旨と、別の手段で送り直さないこと。`bl-cli` を呼ばない |
-| UI なしで確認が有効 | error。確認できないので送信しなかった旨と、`backlog.confirmWrites` で切れること。`bl-cli` を呼ばない |
+| 場合                                                                                                      | tool の結果                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 成功（終了コード 0）                                                                                      | `bl-cli` の標準出力の JSON をそのまま（切り詰めあり）                                                                                     |
+| `bl-cli` の JSON の失敗                                                                                   | error。標準エラーの JSON をそのまま含める。`error.write` が `unknown` か `performed` なら「同じ書込みを繰り返さず、状態を確かめる」を足す |
+| 引数の文法エラー（JSON でない標準エラー）                                                                 | error。標準エラーの文面をそのまま                                                                                                         |
+| `bl-cli` がない                                                                                           | error。導入されていない旨。自動で導入しない                                                                                               |
+| 設定の誤り（`backlog` が object でない、`profile` が文字列でないか空、`confirmWrites` が boolean でない） | error。どの設定がどう誤りか。`bl-cli` を呼ばない。`default` や既定値へ切り替えない                                                        |
+| 確認で中止                                                                                                | error。ユーザーが中止した旨と、別の手段で送り直さないこと。`bl-cli` を呼ばない                                                            |
+| UI なしで確認が有効                                                                                       | error。確認できないので送信しなかった旨と、`backlog.confirmWrites` で切れること。`bl-cli` を呼ばない                                      |
 
 ## 制約・対象外
 
@@ -96,11 +96,11 @@ file の分け方は上の責務を守れば Implementation が決める。`core
 
 ### 3. 文書
 
-| 文書 | 内容 |
-| --- | --- |
-| `README.md`（新規） | 概要、前提（`bl-cli` の導入と設定は `backlog-cli` の README を指す）、導入（`pi install` / `pi -e`）、tool 7個の表、設定2つと例（global と project の `.pi/settings.json`）、書込み前の確認の動き、UI なしのモードの動き、既知の制約（設計の3点を短く）、開発のチェック（`pnpm check`）、設計書と検証 Skill へのリンク |
-| `docs/designs/pi-backlog.md`（更新） | 「未検証」の節だけを、確かめた結果に書き換える（Planning の2件と Implementation の1件）。日付を更新する。他の節は変えない |
-| `.pi/skills/verify-project/`（新規） | 実動作の確認手順（下の「検証資産」） |
+| 文書                                 | 内容                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `README.md`（新規）                  | 概要、前提（`bl-cli` の導入と設定は `backlog-cli` の README を指す）、導入（`pi install` / `pi -e`）、tool 7個の表、設定2つと例（global と project の `.pi/settings.json`）、書込み前の確認の動き、UI なしのモードの動き、既知の制約（設計の3点を短く）、開発のチェック（`pnpm check`）、設計書と検証 Skill へのリンク |
+| `docs/designs/pi-backlog.md`（更新） | 「未検証」の節だけを、確かめた結果に書き換える（Planning の2件と Implementation の1件）。日付を更新する。他の節は変えない                                                                                                                                                                                              |
+| `.pi/skills/verify-project/`（新規） | 実動作の確認手順（下の「検証資産」）                                                                                                                                                                                                                                                                                   |
 
 `CONTRIBUTING`、`docs/architecture.md` は作らない（README の開発の節と設計書で足りる）。
 
@@ -121,14 +121,14 @@ file の分け方は上の責務を守れば Implementation が決める。`core
 
 ### 自動テスト（Vitest。`pi.exec` と `ctx` は fake）
 
-| 対象 | 確かめること |
-| --- | --- |
-| `core/` 引数の組立て | 各 tool の引数が期待の配列になる。`--flag=value` の形、`--` の後の位置引数、反復フラグ、`-` で始まる値と複数行の本文がそのまま1要素になる、`--json` が付く、profile があるときだけ `--profile=` が付く |
-| `core/` 設定の解釈 | 未設定の既定値、正しい値、誤り（`backlog` が object でない、`profile` が非文字列・空文字、`confirmWrites` が非 boolean）で error |
-| `core/` 失敗の解釈 | JSON の標準エラー（`write` の3値と `write` なし）、JSON でない標準エラー、`unknown` / `performed` で再送しない旨が入る |
-| `runtime/` 確認 | 3つの選択肢それぞれと `undefined`、「以後確認しない」の後は `select` が呼ばれない、`confirmWrites: false` で呼ばれない、`hasUI: false` で拒否、中止と拒否と設定の誤りで `pi.exec` が呼ばれない、読み取りの tool は確認しない |
-| `runtime/` 実行 | `cwd` が `ctx.cwd`、成功は標準出力、0 以外の終了コードは error、`bl-cli` がないときの文面、切り詰め |
-| `tools/` | 7 tool が登録される。書込みの3つが `executionMode: "sequential"`。代表1つで schema から runtime への受け渡し |
+| 対象                 | 確かめること                                                                                                                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/` 引数の組立て | 各 tool の引数が期待の配列になる。`--flag=value` の形、`--` の後の位置引数、反復フラグ、`-` で始まる値と複数行の本文がそのまま1要素になる、`--json` が付く、profile があるときだけ `--profile=` が付く                       |
+| `core/` 設定の解釈   | 未設定の既定値、正しい値、誤り（`backlog` が object でない、`profile` が非文字列・空文字、`confirmWrites` が非 boolean）で error                                                                                             |
+| `core/` 失敗の解釈   | JSON の標準エラー（`write` の3値と `write` なし）、JSON でない標準エラー、`unknown` / `performed` で再送しない旨が入る                                                                                                       |
+| `runtime/` 確認      | 3つの選択肢それぞれと `undefined`、「以後確認しない」の後は `select` が呼ばれない、`confirmWrites: false` で呼ばれない、`hasUI: false` で拒否、中止と拒否と設定の誤りで `pi.exec` が呼ばれない、読み取りの tool は確認しない |
+| `runtime/` 実行      | `cwd` が `ctx.cwd`、成功は標準出力、0 以外の終了コードは error、`bl-cli` がないときの文面、切り詰め                                                                                                                          |
+| `tools/`             | 7 tool が登録される。書込みの3つが `executionMode: "sequential"`。代表1つで schema から runtime への受け渡し                                                                                                                 |
 
 - TDD: `core/` の3つ（引数の組立て、設定の解釈、失敗の解釈）と `runtime/` の確認の流れに採用する。公開インターフェースはそれぞれの export 関数（入力の object → 引数配列 / 設定 / 結果の文面、fake の `ctx` と `pi` → 送信したか）。入出力が表で決まっていて、先に失敗するテストを書く利点がある。`tools/` の登録と schema、プロジェクトの設定、文書は TDD にしない。
 - 追加しない自動化: 実 `bl-cli` や実 Pi を起動するテスト、fake の Backlog サーバー、全フラグの組合せの網羅、E2E の runner。
@@ -137,20 +137,20 @@ file の分け方は上の責務を守れば Implementation が決める。`core
 
 自動テストは `bl-cli` との結合、Pi の確認ダイアログ、agent が説明なしに tool を選ぶことを保証しない。次を実物で確かめる。
 
-| # | 操作 | 期待 |
-| --- | --- | --- |
-| 1 | 「<課題キー> の内容を表示して」（tool の説明をしない） | agent が `backlog_issue_view` を呼び、要約する |
-| 2 | 設定のない cwd（`.backlog/settings.json` なし）で、課題キー指定の取得と更新 | 通る（設計の「未検証」の残り） |
-| 3 | 「<課題キー> を<状態名>にして」 | 確認が1回出る。「送信する」で送られ、取得し直すと状態が変わっている |
-| 4 | 存在しない状態名で同じ依頼 | `bl-cli` の入力エラー（`write: not_performed`）。課題は変わらない。agent が `backlog_lookup` で一覧を見てやり直す |
-| 5 | 確認で「中止」 | 送信されない（取得し直して変わっていない）。agent が bash で送り直さない |
-| 6 | 「以後確認しない」を選び、同じ session でもう1回書込み | 2回目は確認が出ずに送られる |
-| 7 | `-` で始まる複数行の本文でコメントを追加 | 本文が完全一致で入る（`backlog_comment_list` で照合） |
-| 8 | `backlog.profile` に、隔離設定の中の `default` 以外の名前の profile を設定 | その profile で取得できる。確認にも profile 名が出る。存在しない名前では `config` エラー |
-| 9 | `backlog.confirmWrites: false` | 確認が出ずに送られる |
-| 10 | UI なしのモード（`pi -p`）で、確認が有効のまま書込みを頼む | 拒否され、送信されない |
-| 11 | `bl-cli` が `PATH` にない状態で読み取り | 導入されていない旨の error |
-| 12 | `write: unknown` の失敗 | 実物では起こしにくい。自動テスト（文面）と tool の説明の確認で代える。実物で再現できなければ未確認として record に書く（意図的な障害を実 Backlog に起こさない） |
+| #   | 操作                                                                        | 期待                                                                                                                                                            |
+| --- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 「<課題キー> の内容を表示して」（tool の説明をしない）                      | agent が `backlog_issue_view` を呼び、要約する                                                                                                                  |
+| 2   | 設定のない cwd（`.backlog/settings.json` なし）で、課題キー指定の取得と更新 | 通る（設計の「未検証」の残り）                                                                                                                                  |
+| 3   | 「<課題キー> を<状態名>にして」                                             | 確認が1回出る。「送信する」で送られ、取得し直すと状態が変わっている                                                                                             |
+| 4   | 存在しない状態名で同じ依頼                                                  | `bl-cli` の入力エラー（`write: not_performed`）。課題は変わらない。agent が `backlog_lookup` で一覧を見てやり直す                                               |
+| 5   | 確認で「中止」                                                              | 送信されない（取得し直して変わっていない）。agent が bash で送り直さない                                                                                        |
+| 6   | 「以後確認しない」を選び、同じ session でもう1回書込み                      | 2回目は確認が出ずに送られる                                                                                                                                     |
+| 7   | `-` で始まる複数行の本文でコメントを追加                                    | 本文が完全一致で入る（`backlog_comment_list` で照合）                                                                                                           |
+| 8   | `backlog.profile` に、隔離設定の中の `default` 以外の名前の profile を設定  | その profile で取得できる。確認にも profile 名が出る。存在しない名前では `config` エラー                                                                        |
+| 9   | `backlog.confirmWrites: false`                                              | 確認が出ずに送られる                                                                                                                                            |
+| 10  | UI なしのモード（`pi -p`）で、確認が有効のまま書込みを頼む                  | 拒否され、送信されない                                                                                                                                          |
+| 11  | `bl-cli` が `PATH` にない状態で読み取り                                     | 導入されていない旨の error                                                                                                                                      |
+| 12  | `write: unknown` の失敗                                                     | 実物では起こしにくい。自動テスト（文面）と tool の説明の確認で代える。実物で再現できなければ未確認として record に書く（意図的な障害を実 Backlog に起こさない） |
 
 ### 実 Backlog の規約（ユーザーの許可の範囲）
 
