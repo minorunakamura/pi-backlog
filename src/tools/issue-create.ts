@@ -14,11 +14,12 @@ export function registerBacklogIssueCreateTool(
     name: "backlog_issue_create",
     label: "Backlog Issue Create",
     description:
-      "Create a Backlog issue with bl-cli issue create. Without project, bl-cli uses the project in .backlog/settings.json of the working directory. The user confirms the write before it is sent (unless backlog.confirmWrites is false or they chose not to be asked again in this session). Returns bl-cli's JSON of the created issue.",
+      "Create a Backlog issue with bl-cli issue create. Without project, bl-cli uses the project in .backlog/settings.json of the working directory. To create a child issue, pass the parent issue key or ID as parent. The user confirms the write before it is sent (unless backlog.confirmWrites is false or they chose not to be asked again in this session). Returns bl-cli's JSON of the created issue.",
     promptSnippet:
-      "Create a Backlog issue (title, body, issue type, priority, assignee, dates, milestones) in a project, after the user confirms",
+      "Create a Backlog issue (title, parent, body, issue type, priority, assignee, dates, milestones) in a project, after the user confirms",
     promptGuidelines: [
       "Use backlog_issue_create to create a new Backlog issue. Pass project explicitly when you know it: in a worktree or subdirectory, .backlog/settings.json of the working directory is not found, so its default project does not apply.",
+      "To create a child issue, pass the parent issue key or ID as parent of backlog_issue_create.",
       "If a project, issue type, priority, user, or milestone name for backlog_issue_create is unknown or rejected by bl-cli, list the exact names with backlog_lookup and retry with a listed name.",
       "If backlog_issue_create fails with write unknown or performed, do not repeat the same write; the issue may already exist, so check first with backlog_issue_list.",
       "If the user cancels or Pi refuses a backlog_issue_create in the confirmation, do not send it again by another means such as bash or bl-cli; tell the user and wait for instructions.",
@@ -32,6 +33,9 @@ export function registerBacklogIssueCreateTool(
         }),
       ),
       title: Type.String({ description: "Summary" }),
+      parent: Type.Optional(
+        Type.String({ description: "Parent issue key (e.g. PROJ-123) or ID" }),
+      ),
       body: Type.Optional(Type.String({ description: "Description" })),
       issueType: Type.Optional(Type.String({ description: "Issue type name" })),
       issueTypeId: Type.Optional(Type.Number({ description: "Issue type ID" })),
@@ -72,6 +76,7 @@ export function registerBacklogIssueCreateTool(
             flags: [
               ["project", params.project],
               ["title", params.title],
+              ["parent", params.parent],
               ["body", params.body],
               ["issue-type", params.issueType],
               ["issue-type-id", params.issueTypeId],

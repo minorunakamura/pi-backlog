@@ -23,15 +23,15 @@ pi -e ./src/index.ts
 
 ## tool
 
-| tool                   | `bl-cli`                                                                                          | 内容                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `backlog_lookup`       | `<kind> list`（`project`、`priority`、`resolution`、`issue-type`、`status`、`user`、`milestone`） | 名前と ID の一覧。`issue-type` 以降は `project` で対象を選ぶ           |
-| `backlog_issue_list`   | `issue list`                                                                                      | 課題の検索（1ページ）。自分の担当は `assignee: ["self"]`               |
-| `backlog_issue_view`   | `issue view`                                                                                      | 課題1件の詳細                                                          |
-| `backlog_comment_list` | `issue comment list`                                                                              | コメントの一覧（変更履歴を含む）                                       |
-| `backlog_issue_create` | `issue create`                                                                                    | 課題の作成。送信前に確認する                                           |
-| `backlog_issue_update` | `issue update`                                                                                    | 課題の部分更新（指定した項目だけ）。送信前に確認する                   |
-| `backlog_comment_add`  | `issue comment add`                                                                               | コメントの追加（状態・担当者・完了理由の変更つきも）。送信前に確認する |
+| tool                   | `bl-cli`                                                                                          | 内容                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `backlog_lookup`       | `<kind> list`（`project`、`priority`、`resolution`、`issue-type`、`status`、`user`、`milestone`） | 名前と ID の一覧。`issue-type` 以降は `project` で対象を選ぶ                    |
+| `backlog_issue_list`   | `issue list`                                                                                      | 課題の検索（1ページ）。自分の担当は `assignee: ["self"]`                        |
+| `backlog_issue_view`   | `issue view`                                                                                      | 課題1件の詳細                                                                   |
+| `backlog_comment_list` | `issue comment list`                                                                              | コメントの一覧（変更履歴を含む）                                                |
+| `backlog_issue_create` | `issue create`                                                                                    | 課題の作成。`parent` に親課題のキーか ID を渡すと子課題を作る。送信前に確認する |
+| `backlog_issue_update` | `issue update`                                                                                    | 課題の部分更新（指定した項目だけ）。送信前に確認する                            |
+| `backlog_comment_add`  | `issue comment add`                                                                               | コメントの追加（状態・担当者・完了理由の変更つきも）。送信前に確認する          |
 
 - 引数は `bl-cli` のフラグを camelCase にしたもの（例 `--status-id` → `statusId`）。反復できるフラグは配列です。`--profile`、`--json`、`--body-file` は出しません（本文は `body` で渡します）。
 - `bl-cli` は Pi の作業ディレクトリで動くので、そこにある `.backlog/settings.json`（project の既定など）が効きます。
