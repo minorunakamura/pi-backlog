@@ -247,6 +247,7 @@ describe("backlog_issue_create", () => {
       {
         project: "PROJ",
         title: "[bl-verify] title",
+        parent: "PROJ-1",
         body: "-x\n--y",
         issueType: "タスク",
         priorityId: 3,
@@ -261,6 +262,7 @@ describe("backlog_issue_create", () => {
 
     expect(select).toHaveBeenCalledTimes(1);
     expect(select.mock.calls[0][0]).toMatch(/^Backlog: Create issue PROJ\n/);
+    expect(select.mock.calls[0][0]).toMatch(/^parent: PROJ-1$/m);
     expect(exec).toHaveBeenCalledWith(
       "bl-cli",
       [
@@ -269,6 +271,7 @@ describe("backlog_issue_create", () => {
         "--json",
         "--project=PROJ",
         "--title=[bl-verify] title",
+        "--parent=PROJ-1",
         "--body=-x\n--y",
         "--issue-type=タスク",
         "--priority-id=3",

@@ -20,12 +20,12 @@ description: pi-backlog（bl-cli を Pi の tool にする Extension）の実動
 - `pi`（1.6.0 で確認）、`bl-cli`、`jq`、`node`（`scripts/rpc-pi.mjs` 用。24 で確認）がある。`pnpm install` 済み。
 - 利用者の共通設定（`$XDG_CONFIG_HOME/backlog/config.json`、未設定なら `~/.config/backlog/config.json`）に `default` profile がある。
 - `default` profile の `apiKeyEnv` が指す環境変数が、Pi を起動したシェルにある。名前は決め打ちせず設定から読み、値は出さずに確かめる: `K=$(jq -r .profiles.default.apiKeyEnv "${XDG_CONFIG_HOME:-$HOME/.config}/backlog/config.json") && [ -n "$(printenv "$K")" ] && echo set`。なければ BLOCKED で止まる（代わりの key を探さない）。
-- 実 Backlog は `default` profile の開発用スペースだけを使う。他の profile のスペースに接続しない。読み取りだけの節では書き込まない。大量の要求や意図的な障害を起こさない。
+- 実 Backlog は `default` profile の開発用スペースだけを使う。他の profile のスペースに接続しない。ただし Map の節が有料プランのスペースと明記したとき（親子課題など）だけ、そのスペースを使う。実行時に `bl-cli project list --json` で `subtaskingEnabled` が真のプロジェクトがあることを確かめ、なければ BLOCKED で止まる。スペースや profile の名前は Skill・Map・証拠・報告に書かない。読み取りだけの節では書き込まない。大量の要求や意図的な障害を起こさない。
 - 書込みの節: 1回の run で作る課題は最大2件（`bl-cli issue create` と `backlog_issue_create` の合計）、件名の先頭は `[bl-verify]`。更新とコメントの追加はその run で作った課題だけに行う。Backlog の課題は削除できないので残る。
 
 ## 機密と公開
 
-この repository は public。次を Skill・Map・証拠・報告に書かない: API key、スペース URL、課題へのリンク。プロジェクトキーと課題キーは Skill と Map に書かず、実行時に取得した値を変数で使う。Pi の event stream の生データ（課題本文や URL が含まれ得る）は保存しない。`scripts/run-pi.sh` と `scripts/rpc-pi.mjs` は tool 呼び出し（と確認に出た内容）と最後の応答だけを残す。
+この repository は public。次を Skill・Map・証拠・報告に書かない: API key、スペース URL、課題へのリンク、有料プランのスペースの profile 名。プロジェクトキーと課題キーは Skill と Map に書かず、実行時に取得した値を変数で使う。Pi の event stream の生データ（課題本文や URL が含まれ得る）は保存しない。`scripts/run-pi.sh` と `scripts/rpc-pi.mjs` は tool 呼び出し（と確認に出た内容）と最後の応答だけを残す。
 
 ## 手順
 
@@ -73,13 +73,15 @@ KEY=$(cd "$W" && bl-cli issue create --json --project="$P" --title="[bl-verify] 
 
 読み取りと UI なしのモードの操作は `scripts/run-pi.sh` で、cwd を `$W` にして実行する。
 
+`run-pi.sh` と `rpc-pi.mjs` は Pi を `--no-extensions` で起動し、`-e` の repository 版だけを読み込む（利用者の環境に導入済みの pi-backlog と tool 名が衝突して Pi が起動しないため。他の Extension の UI 要求も入らなくなる）。built-in の tool（bash など）は使える。provider の Extension も読み込まれないので、Pi は別の model を使うことがある（stderr に `No models match pattern`）。使った model は `answer.txt` の `model:` 行で記録に書く。
+
 ```sh
 (cd "$W" && "$REPO/.pi/skills/verify-project/scripts/run-pi.sh" "$EV" <ケース名> "$REPO" "<依頼文>")
 ```
 
-出力は `<ケース名>.tools.jsonl`（`backlog_*` の tool ごとの start の引数と end の成否・error の文面）、`<ケース名>.answer.txt`（agent の最後の応答）、`<ケース名>.exit`、`<ケース名>.stderr.txt`。
+出力は `<ケース名>.tools.jsonl`（`backlog_*` の tool ごとの start の引数と end の成否・error の文面）、`<ケース名>.answer.txt`（1行目に使った model の `model: <provider>/<model>`、続けて agent の最後の応答）、`<ケース名>.exit`、`<ケース名>.stderr.txt`。
 
-書込み前の確認（`ctx.ui.select`）に答える操作は `scripts/rpc-pi.mjs` で実行する。Pi を `--mode rpc --no-session --approve` で起動し（RPC では `ctx.hasUI` が true）、依頼を送り、`extension_ui_request` の select に指定の答えを `extension_ui_response` で返す:
+書込み前の確認（`ctx.ui.select`）に答える操作は `scripts/rpc-pi.mjs` で実行する。Pi を `--mode rpc --no-session --no-extensions --approve` で起動し（RPC では `ctx.hasUI` が true）、依頼を送り、`extension_ui_request` の select に指定の答えを `extension_ui_response` で返す:
 
 ```sh
 (cd "$W" && node "$REPO/.pi/skills/verify-project/scripts/rpc-pi.mjs" "$EV" <ケース名> "$REPO" <答え> "<依頼文>" ["<2つ目の依頼文>" ...])
@@ -87,9 +89,9 @@ KEY=$(cd "$W" && bl-cli issue create --json --project="$P" --title="[bl-verify] 
 
 - `<答え>` は select に順に返す答えのカンマ区切り: `send`（送信する）、`always`（この session では以後確認せず送信する）、`cancel`（中止する）、`dismiss`（Esc と同じ `cancelled: true`）。確認が出ない想定なら `none`。答えが尽きた後の select は `dismiss` で答え、`unexpected: true` を記録する。
 - 依頼文を2つ以上渡すと、同じ session で順に送る（前の依頼の `agent_settled` の後）。
-- 出力は `<ケース名>.dialogs.jsonl`（確認の題・選択肢・答え）、`<ケース名>.tools.jsonl`（`backlog_*` は引数と成否・error の文面。他の tool は名前だけ、bash は `bl-cli` を含むかだけ）、`<ケース名>.answer.txt`（依頼ごとの最後の応答）、`.exit`、`.stderr.txt`。10分で打ち切る（exit 124）。
+- 出力は `<ケース名>.dialogs.jsonl`（確認の題・選択肢・答え）、`<ケース名>.tools.jsonl`（`backlog_*` は引数と成否・error の文面。他の tool は名前だけ、bash は `bl-cli` を含むかだけ）、`<ケース名>.answer.txt`（依頼ごとに `## prompt N` の直後に `model:` 行、続けて最後の応答）、`.exit`、`.stderr.txt`。10分で打ち切る（exit 124）。
 - select 以外の UI 要求（他の Extension の質問など）には答えない。
-- 他の Extension の select も答えを順に消費し `dialogs.jsonl` に出るので、各行の題が `Backlog:` で始まることを確かめる。
+- `dialogs.jsonl` の各行の題が `Backlog:` で始まることを確かめる。
 
 書込みの節では、操作の後に課題を取り直して状態を残す: `(cd "$W" && bl-cli issue view --json -- "$KEY" | jq -c '{status: .status.name}') > "$EV/<ケース名>.after.txt"`。
 
@@ -98,7 +100,7 @@ KEY=$(cd "$W" && bl-cli issue create --json --project="$P" --title="[bl-verify] 
 ### 4. 証拠と実行記録
 
 - 保存先は `.pi/verification-evidence/<run>/`（git 管理外）。run ごとに新しいディレクトリにする。
-- `$EV/record.md` に次を書く: 対象の節、版と dirty（`source.txt`）、前提の確認結果、各ケースの期待と観測、成否、未確認の範囲。課題キーは `<KEY>` のように伏せてよい。
+- `$EV/record.md` に次を書く: 対象の節、版と dirty（`source.txt`）、使った model（`answer.txt` の `model:` 行）、前提の確認結果、各ケースの期待と観測、成否、未確認の範囲。課題キーは `<KEY>` のように伏せてよい。
 - 証拠を伏せる。agent は bash で設定を読んで応答にスペース URL を書くことがある（実際にあった）。課題キー、プロジェクトキー、一時ディレクトリ、スペースの host を置き換える（値は表示しない）:
 
   ```sh

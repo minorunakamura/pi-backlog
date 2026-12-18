@@ -9,7 +9,7 @@
 //           dialogs.jsonl に unexpected: true を付ける。select がない想定なら "none"。
 //   依頼文を2つ以上渡すと、同じ session で順に送る（前の依頼が agent_settled になってから次を送る）。
 // 出力: <ケース名>.dialogs.jsonl（title、options、answer）、<ケース名>.tools.jsonl（backlog_* は引数と成否・error の文面、
-//       他の tool は名前だけ。bash は bl-cli を含むかだけ）、<ケース名>.answer.txt（依頼ごとの最後の応答）、
+//       他の tool は名前だけ。bash は bl-cli を含むかだけ）、<ケース名>.answer.txt（依頼ごとに、使った model の行と最後の応答）、
 //       <ケース名>.exit、<ケース名>.stderr.txt
 import { spawn } from "node:child_process";
 import { appendFileSync, createWriteStream, writeFileSync } from "node:fs";
@@ -49,6 +49,7 @@ const child = spawn(
     "--mode",
     "rpc",
     "--no-session",
+    "--no-extensions",
     "--approve",
     "-e",
     join(repo, "src/index.ts"),
@@ -147,7 +148,7 @@ function onRecord(record) {
         .join("\n");
       appendFileSync(
         out("answer.txt"),
-        `## prompt ${promptIndex + 1}\n${text}\n`,
+        `## prompt ${promptIndex + 1}\nmodel: ${last?.provider}/${last?.model}\n${text}\n`,
       );
       break;
     }

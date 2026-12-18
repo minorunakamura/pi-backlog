@@ -3,7 +3,7 @@
 Backlog の非対話 CLI `bl-cli` を、Pi の tool として使えるようにする Pi Extension の基本設計。
 実装計画ではない。作業の分割と手順は後続の Planning で定める。
 
-最終更新: 2026-12-10
+最終更新: 2026-12-19
 
 ## 目的と期待する結果
 
@@ -29,7 +29,7 @@ bash から `bl-cli` を呼ぶ方法は今も使える。Extension にする理�
 - `backlog_comment_update`（自分のコメントの書き直し）とコメント1件の取得。挙がった利用場面にない。
 - slash command、Public API、subagent、独自の結果描画。
 - `pi-taskflow` 側の Backlog 対応（tracker のテンプレートと Skill の節）。別の repository の別の作業とする。
-- `bl-cli` の拡張（親課題、カテゴリーなど）。
+- `bl-cli` の拡張（カテゴリーなど）。親課題の指定は `bl-cli` 側で入った（`issue create --parent`）ので、`backlog_issue_create` の `parent` で渡す。
 
 ## 設計の要点
 
@@ -56,6 +56,8 @@ tools/  →  runtime/  →  pi.exec("bl-cli", [...args, "--json"], { cwd: ctx.cw
 | `backlog_issue_create` | `issue create`                                                                                | 書込み   |
 | `backlog_issue_update` | `issue update`                                                                                | 書込み   |
 | `backlog_comment_add`  | `issue comment add`（状態・担当者・完了理由の変更つきも）                                     | 書込み   |
+
+`backlog_issue_create` の `parent`（親課題のキーか ID）は `--parent` にそのまま渡す。キーか ID かの判定と親の取得は `bl-cli` が行い、Extension は検証しない。
 
 成功は `bl-cli` の JSON をそのまま返し、agent が読んで要約する。
 
@@ -110,13 +112,15 @@ profile は `bl-cli` の「どのスペースに、どの API key でつなぐ�
 
 - **方針: tracker の設定（`docs/agents/issue-tracker.md` とそのテンプレート）には、`bl-cli` のコマンドではなく tool 名を書く。** コマンドを書くと、接続先が `backlog.profile` とテンプレートの2か所に分かれ、食い違うと普段の会話と taskflow で別のスペースにつながる。tool なら書込み前の確認と引数での本文渡しも効く。`pi-backlog` がない環境では、`gh` がないときと同じく停止する。
 - 作成は `project` を明示する（worktree などでは `.backlog/settings.json` の既定が効かない）。
-- GitHub との差分: Backlog には label がなく `ready-for-agent` を付けられない。親課題の指定が `bl-cli` にない。`taskflow_evaluation_link` は Backlog の参照を受け付けない。
+- GitHub との差分: Backlog には label がなく `ready-for-agent` を付けられない。親課題は `bl-cli`（`issue create --parent`）と `backlog_issue_create`（`parent`）で指定できる。`taskflow_evaluation_link` は Backlog の参照を受け付けない。
 
 ## 検証済み（実装で確かめた）
 
 - **`-` で始まる本文と複数行の本文は、そのまま渡る。** `--body "-x"` は `bl-cli`（clap）の文法エラーになるが、`--body=-x` は通る。そこで値つきのフラグは必ず `--flag=value` の1要素で渡し、位置引数（課題キー、キーワード）は `--` の後に置く。改行と `--` を含む本文も引数配列で文法エラーにならない（Planning の Probe）。実 Backlog でも、`backlog_comment_add` で `-x`、`--y`、行頭に空白のある行の3行の本文を送り、`bl-cli issue comment list` の本文と改行・空白を含めて完全一致した（直接確認 #7）。
 - **出力は切り詰める。** Pi の文書（`docs/extensions.md`「Output Truncation」）が tool に切り詰め（50KB / 2000行）を求めるので、`truncateHead` を既定値で使い、切れたときは `limit` を下げるか `offset` で分けるよう結果に書く。
 - **設定のない cwd で、キー指定の取得と更新が通る。** `.backlog/settings.json` のない作業ディレクトリで、`backlog_issue_view` と `backlog_issue_update` が課題キーだけで成功した（直接確認 #2）。
+
+- **親を指定した作成は、実 Backlog で子課題になる。** 有料プランのスペースで、tool 名や引数名を書かずに「`<親キー>` の子課題を作って」と頼むと、agent が `backlog_issue_create` に `parent` を渡し、確認に `parent: <親キー>` が出て、作られた課題の `parentIssueId` が親の `id` と等しかった。存在しない親のキーでは `write: not_performed` の error が返り、課題は作られず、agent は親なしで作り直さなかった（2026-12-19、`verify-project` の「親を指定した課題の作成」）。
 
 ## 期待する結果を確かめる観点
 

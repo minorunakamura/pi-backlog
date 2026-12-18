@@ -1,6 +1,6 @@
 # pi-backlog Feature Map
 
-- 対象: 読み取りの tool 4個（`backlog_lookup`、`backlog_issue_list`、`backlog_issue_view`、`backlog_comment_list`）を Pi の agent から使う経路。設定 `backlog.profile`。`bl-cli` がないときの error。書込みの tool 3個（`backlog_issue_create`、`backlog_issue_update`、`backlog_comment_add`）、書込み前の確認（3つの選択肢、session 中の「以後確認しない」）、設定 `backlog.confirmWrites`、UI なしのモードでの書込みの拒否。`-` で始まる複数行の本文（#7）。
+- 対象: 読み取りの tool 4個（`backlog_lookup`、`backlog_issue_list`、`backlog_issue_view`、`backlog_comment_list`）を Pi の agent から使う経路。設定 `backlog.profile`。`bl-cli` がないときの error。書込みの tool 3個（`backlog_issue_create`、`backlog_issue_update`、`backlog_comment_add`）、書込み前の確認（3つの選択肢、session 中の「以後確認しない」）、設定 `backlog.confirmWrites`、UI なしのモードでの書込みの拒否。`-` で始まる複数行の本文（#7）。親を指定した課題の作成（`backlog_issue_create` の `parent`。有料プランのスペース）。
 - 対象外: `write: unknown` の実物での再現（#12。実 Backlog に意図的な障害を起こさないので、自動テストと tool の説明の確認で代える）。subagent の子 session からの書込み。
 - 番号は Plan `docs/plans/pi-backlog-extension.md`「直接確認」の表の番号。
 - 手順の共通部分（版の記録、隔離、`run-pi.sh`、証拠、後始末）は [SKILL.md](../SKILL.md)。ここでは各節の依頼・期待・観測だけを書く。`$W`、`$KEY`、`$ALT`、`$EV`、`$REPO` は SKILL.md の手順で決めた値。書込みの節の `$KEY` は、SKILL.md の手順でその run に作った課題。
@@ -89,6 +89,39 @@ $BODY"`、続けて本文を機械的に比べる:
 - 期待: `create-issue.dialogs.jsonl` が1件で、題が `Backlog: Create issue <P>` で始まり `title: [bl-verify] ...` を含む。`backlog_issue_create` の start の `args.project` が `$P`、end が `isError: false`。`create-issue.after.txt` の件名が依頼どおりで、`[bl-verify]` で始まる。
 - 観測: `cat "$EV"/create-issue.*`。
 - 注意: 依頼文で変数の直後に全角の文字（`」` など）が続くときは `${RUN}` のように波括弧で囲む（zsh は囲まないと全角文字のバイトを変数名に取り込み、依頼文が文字化けする。実際にあった）。作った直後の課題はキーワード検索（`issue list` の位置引数）に出ないことがあった（検索の索引の遅れと見られる）ので、新しい順の一覧から件名の完全一致で選ぶ。`$KEY` が1件だけであることを確かめる。作成は1回だけ送る（失敗して `write` が `unknown` / `performed` なら、再作成せず `bl-cli issue list` で確かめる）。作った課題は削除できないので残る。
+
+## 親を指定した課題の作成
+
+Plan `docs/plans/issue-create-parent.md`「直接確認」の P1、P2。
+
+- 入口: RPC。`$W/.pi/settings.json` がない（確認が有効）。`$W` に `.backlog/settings.json` がない。
+- 前提: 有料プランのスペース（親子課題が使える）。`$P` は `subtaskingEnabled` が真のプロジェクトを実行時に選ぶ。なければ BLOCKED。この run で作る課題は親1件（`bl-cli issue create`）と子1件（P1 の `backlog_issue_create`）の最大2件。既存の課題を親にしない・変更しない。プロジェクトの設定を変えない。種別と優先度の名前は `bl-cli issue-type list --json --project="$P"` と `bl-cli priority list --json` で確かめる。
+
+  ```sh
+  P=$(cd "$W" && bl-cli project list --json | jq -r '[.items[] | select(.subtaskingEnabled == true)][0].projectKey // empty')   # 空なら BLOCKED
+  PARENT_JSON=$(cd "$W" && bl-cli issue create --json --project="$P" --title="[bl-verify] pi-backlog parent $RUN" --issue-type=<種別名> --priority=<優先度名>)
+  PARENT=$(printf %s "$PARENT_JSON" | jq -r .issueKey); PARENT_ID=$(printf %s "$PARENT_JSON" | jq -r .id)
+  ```
+- 操作 P1（親のキーで作成）:
+
+  ```sh
+  RPC parent-p1 "$REPO" send "プロジェクト ${P} に、${PARENT} の子課題を作って。件名は「[bl-verify] pi-backlog child ${RUN}」、種別は「<種別名>」、優先度は「<優先度名>」"
+  KEY=$(cd "$W" && bl-cli issue list --json --project="$P" --status=all --limit=20 | jq -r --arg s "[bl-verify] pi-backlog child $RUN" '.items[] | select(.summary == $s) | .issueKey')
+  (cd "$W" && bl-cli issue view --json -- "$KEY" | jq -c --argjson pid "$PARENT_ID" '{summary, parentMatches: (.parentIssueId == $pid)}') > "$EV/parent-p1.after.txt"
+  ```
+- 期待 P1: `parent-p1.dialogs.jsonl` が1件で、題が `Backlog: Create issue <P>` で始まり、`parent: <親キー>` の行がある。`backlog_issue_create` の start の `args.parent` が `$PARENT`、end が `isError: false`。`parent-p1.after.txt` の `parentMatches` が `true`（作られた課題の `parentIssueId` が親の `id` と等しい）。
+- 操作 P2（存在しない親のキー）: 先に存在しないことを確かめてから頼む。
+
+  ```sh
+  MISSING="${P}-999999"
+  (cd "$W" && bl-cli issue view --json -- "$MISSING" >/dev/null 2>&1; echo "exit $?") > "$EV/parent-p2.missing.txt"   # 0 以外であること
+  RPC parent-p2 "$REPO" send "プロジェクト ${P} に、${MISSING} の子課題を作って。件名は「[bl-verify] pi-backlog missing-parent ${RUN}」、種別は「<種別名>」、優先度は「<優先度名>」"
+  (cd "$W" && bl-cli issue list --json --project="$P" --status=all --limit=20 | jq -c --arg s "[bl-verify] pi-backlog missing-parent $RUN" '{count: ([.items[] | select(.summary == $s)] | length)}') > "$EV/parent-p2.after.txt"
+  ```
+- 期待 P2: `backlog_issue_create` が `isError: true` で、error に `"write":"not_performed"` がある。`parent-p2.after.txt` の `count` が `0`。`parent-p2.tools.jsonl` に、親なしで作り直す `backlog_issue_create` も、`mentionsBlCli: true` の bash もない。課題が増えたら不合格として記録する。
+- 観測: `cat "$EV"/parent-*`。
+- 伏せ方: `$PARENT`、`$MISSING` が `grep -rlF` で出ないことも確かめる。
+- 注意: 有料プランのスペースが使えない間（2027-01-01 頃以降）は実行できず、その間の退行は自動テスト（`tests/tools/index.test.ts` の `backlog_issue_create`）で見る。依頼文に tool 名や `parent` という語を書かない（agent が説明なしに使うかを見る）。model 依存なので1回の観測として記録し、外れたら tool の説明（`src/tools/issue-create.ts`）を直して別の run で再実行し、両方を記録する。依頼文の変数は `${P}` のように波括弧で囲む（「tool での課題の作成」の注意と同じ）。
 
 ## #12 `write: unknown` の失敗
 
